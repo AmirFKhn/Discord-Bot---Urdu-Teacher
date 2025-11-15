@@ -1,6 +1,5 @@
 import discord
 import os
-import json
 from openai import OpenAI
 from dotenv import load_dotenv
 
@@ -12,27 +11,11 @@ OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 # Initialize OpenAI client
 client = OpenAI(api_key=OPENAI_API_KEY)
 
-# Set up Discord intents
+# Discord intents
 intents = discord.Intents.default()
-intents.message_content = True  # Required to read messages
+intents.message_content = True
 
-# Use discord.Client for simple prefix commands
 bot = discord.Client(intents=intents)
-
-# File to store memory
-MEMORY_FILE = "memory.json"
-
-# Load memory from file if it exists
-try:
-    with open(MEMORY_FILE, "r") as f:
-        user_memory = json.load(f)
-except FileNotFoundError:
-    user_memory = {}
-
-# Save memory to file
-def save_memory():
-    with open(MEMORY_FILE, "w") as f:
-        json.dump(user_memory, f)
 
 @bot.event
 async def on_ready():
@@ -40,42 +23,63 @@ async def on_ready():
 
 @bot.event
 async def on_message(message):
-    # Ignore messages from the bot itself
     if message.author == bot.user:
         return
 
-    user_id = str(message.author.id)
+    content = message.content.strip()
 
     # Ping test
-    if message.content.lower() == "!ping":
+    if content.lower() == "!ping":
         await message.channel.send("Pong! ✅")
+        return
 
-    # Urdu teaching command with memory
-    elif message.content.lower().startswith("!urdu"):
-        prompt = message.content[6:].strip() or "Teach me an Urdu phrase."
-        
-        # Retrieve user's previous conversation if exists
-        history = user_memory.get(user_id, [])
-        
-        # Add new user prompt to history
-        history.append({"role": "user", "content": prompt})
-
+    # Urdu teaching command
+    if content.lower().startswith("!urdu"):
+        prompt = content[6:].strip() or "Teach me an Urdu phrase."
         try:
+            system_prompt = (
+                "You are a friendly Urdu teacher. "
+                "Respond ONLY in Romanized Urdu (Latin letters). "
+                "Do NOT use Urdu script. "
+                "For any sentence, break it down word by word and show the English meaning of each word. "
+                "Also provide the full English translation of the sentence at the end. "
+                "Keep it simple and clear for someone learning Urdu."
+            )
+
             response = client.chat.completions.create(
                 model="gpt-4o-mini",
-                messages=[{"role": "system", "content": "You are a friendly Urdu teacher who explains meanings and pronunciation."}] + history
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": prompt}
+                ]
             )
-            
-            reply = response.choices[0].message.content
-            
-            # Add bot's reply to history and save
-            history.append({"role": "assistant", "content": reply})
-            user_memory[user_id] = history
-            save_memory()
 
+            reply = response.choices[0].message.content
             await message.channel.send(reply)
+
         except Exception as e:
             await message.channel.send(f"❌ Error: {e}")
 
-# Run the bot
+    # English response for any other message
+    else:
+        try:
+            system_prompt = (
+                "You are a helpful assistant that replies in normal English. "
+                "Respond clearly and politely to the user’s message."
+            )
+
+            response = client.chat.completions.create(
+                model="gpt-4o-mini",
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": content}
+                ]
+            )
+
+            reply = response.choices[0].message.content
+            await message.channel.send(reply)
+
+        except Exception as e:
+            await message.channel.send(f"❌ Error: {e}")
+
 bot.run(DISCORD_TOKEN)
