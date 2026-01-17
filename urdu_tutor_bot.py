@@ -3,15 +3,12 @@ import os
 from openai import OpenAI
 from dotenv import load_dotenv
 
-# Load environment variables
 load_dotenv()
 DISCORD_TOKEN = os.getenv("DISCORD_TOKEN")
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 
-# Initialize OpenAI client
 client = OpenAI(api_key=OPENAI_API_KEY)
 
-# Discord intents
 intents = discord.Intents.default()
 intents.message_content = True
 
@@ -33,7 +30,6 @@ async def on_message(message):
         await message.channel.send("Pong! ✅")
         return
 
-    # Urdu teaching command
     if content.lower().startswith("!urdu"):
         prompt = content[6:].strip() or "Teach me an Urdu phrase."
         try:
@@ -60,7 +56,6 @@ async def on_message(message):
         except Exception as e:
             await message.channel.send(f"❌ Error: {e}")
 
-    # English response for any other message
     else:
         try:
             system_prompt = (
@@ -83,3 +78,4 @@ async def on_message(message):
             await message.channel.send(f"❌ Error: {e}")
 
 bot.run(DISCORD_TOKEN)
+
